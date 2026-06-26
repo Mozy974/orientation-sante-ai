@@ -37,9 +37,9 @@ services:
     container_name: sante-redis
     command: >
       redis-server
-      --maxmemory 256mb
-      --maxmemory-policy allkeys-lru
-      --appendonly yes
+      --maxmemory ${REDIS_MAXMEMORY:-256mb}
+      --maxmemory-policy volatile-lru
+      --appendonly ${REDIS_AOF:-no}
       --requirepass ${REDIS_PASSWORD:-sante_dev_password}
     volumes:
       - redis-data:/data
@@ -47,7 +47,7 @@ services:
       - "${REDIS_PORT:-6379}:6379"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-sante_dev_password}", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
