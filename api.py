@@ -222,9 +222,22 @@ def configure(store: StateStore, mode_conversation: str = "local", llm_call=None
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup auto (si pas configuré via configure())
+    # Startup auto — lit les variables d'environnement (Docker-compatible)
     if _orchestrator is None:
-        configure(MemoryStore())
+        store_type = os.environ.get("STORE_TYPE", "memory")
+        if store_type == "redis":
+            store = create_store("redis",
+                host=os.environ.get("REDIS_HOST", "localhost"),
+                port=int(os.environ.get("REDIS_PORT", 6379)),
+                password=os.environ.get("REDIS_PASSWORD", ""),
+            )
+        elif store_type == "sqlite":
+            store = create_store("sqlite",
+                db_path=os.environ.get("DB_PATH", ":memory:"),
+            )
+        else:
+            store = create_store("memory")
+        configure(store)
     print(f"🚀 API d'orientation santé démarrée (store: {type(_state_store).__name__})")
     yield
     print("⏹️  API arrêtée")

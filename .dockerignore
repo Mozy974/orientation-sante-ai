@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+*.pyo
+.git/
+.gitignore
+*.md
+*.db
+*.sqlite3
+venv/
+.venv/
+test_*.py
+benchmark_*.py
+demo.py
+*.log
+.DS_Store

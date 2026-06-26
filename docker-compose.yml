@@ -1,0 +1,80 @@
+services:
+  # ──────────────────────────────────────────────
+  # API — Orientation Santé AI (multi-instance)
+  # ──────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: orientation-sante-ai:latest
+    container_name: sante-api
+    ports:
+      - "${API_PORT:-8000}:8000"
+    environment:
+      - STORE_TYPE=redis
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - API_PORT=8000
+      - API_WORKERS=4
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8000/"]
+      interval: 30s
+      timeout: 10s
+      start_period: 15s
+      retries: 3
+    networks:
+      - sante-net
+
+  # ──────────────────────────────────────────────
+  # Redis — Store de sessions partagé
+  # ──────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: sante-redis
+    command: >
+      redis-server
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --appendonly yes
+      --requirepass ${REDIS_PASSWORD:-sante_dev_password}
+    volumes:
+      - redis-data:/data
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - sante-net
+
+  # ──────────────────────────────────────────────
+  # Nginx — Reverse proxy / Load balancer
+  # Répartit le trafic entre plusieurs instances API
+  # ──────────────────────────────────────────────
+  nginx:
+    image: nginx:alpine
+    container_name: sante-nginx
+    ports:
+      - "${NGINX_PORT:-80}:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api
+    restart: unless-stopped
+    networks:
+      - sante-net
+
+volumes:
+  redis-data:
+    driver: local
+
+networks:
+  sante-net:
+    driver: bridge

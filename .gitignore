@@ -15,3 +15,8 @@ build/
 *.log
 .DS_Store
 /tmp/
+# Ne pas ignorer les fichiers Docker
+!Dockerfile
+!docker-compose.yml
+!nginx.conf
+!.dockerignore
